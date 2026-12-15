@@ -11,11 +11,11 @@ from data import get_batch, load_data
 from model import GPT, GPTConfig
 from muon import Muon
 
-p = argparse.ArgumentParser()p.add_argument("--optimizer", default="adamw", choices=["adamw", "muon"])
+p = argparse.ArgumentParser()
+p.add_argument("--optimizer", default="adamw", choices=["adamw", "muon"])
 p.add_argument("--muon_lr", type=float, default=None, help="defaults to --lr")
 p.add_argument("--muon_scale", default="moonshot", choices=["moonshot", "keller"])
 p.add_argument("--ns_steps", type=int, default=5)
-
 p.add_argument("--lr", type=float, default=1e-3)
 p.add_argument("--weight_decay", type=float, default=0.1)
 p.add_argument("--dropout", type=float, default=0.2)
