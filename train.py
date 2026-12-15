@@ -9,9 +9,13 @@ import torch
 
 from data import get_batch, load_data
 from model import GPT, GPTConfig
+from muon import Muon
 
-p = argparse.ArgumentParser()
-p.add_argument("--optimizer", default="adamw", choices=["adamw"])  # muon added Day 2
+p = argparse.ArgumentParser()p.add_argument("--optimizer", default="adamw", choices=["adamw", "muon"])
+p.add_argument("--muon_lr", type=float, default=None, help="defaults to --lr")
+p.add_argument("--muon_scale", default="moonshot", choices=["moonshot", "keller"])
+p.add_argument("--ns_steps", type=int, default=5)
+
 p.add_argument("--lr", type=float, default=1e-3)
 p.add_argument("--weight_decay", type=float, default=0.1)
 p.add_argument("--dropout", type=float, default=0.2)
@@ -42,15 +46,36 @@ model = GPT(cfg).to(device)
 print(f"device={device}  params={model.num_params() / 1e6:.2f}M  dropout={args.dropout}")
 
 
-def build_optimizer(model):
+def adamw(params_2d, params_1d):
     # Standard practice: no weight decay on biases/LayerNorm (1D params).
-    decay = [p for p in model.parameters() if p.dim() >= 2]
-    no_decay = [p for p in model.parameters() if p.dim() < 2]
-    return [torch.optim.AdamW(
-        [{"params": decay, "weight_decay": args.weight_decay},
-         {"params": no_decay, "weight_decay": 0.0}],
+    return torch.optim.AdamW(
+        [{"params": params_2d, "weight_decay": args.weight_decay},
+         {"params": params_1d, "weight_decay": 0.0}],
         lr=args.lr, betas=(0.9, 0.95),
-    )]
+    )
+
+
+def build_optimizer(model):
+    if args.optimizer == "adamw":
+        params_2d = [p for p in model.parameters() if p.dim() >= 2]
+        params_1d = [p for p in model.parameters() if p.dim() < 2]
+        return [adamw(params_2d, params_1d)]
+
+    # Muon: hidden 2D matrices inside the transformer blocks only.
+    # Embeddings, output head and 1D params (LayerNorm) stay on AdamW.
+    muon_params, adamw_2d, adamw_1d = [], [], []
+    for name, p in model.named_parameters():
+        if p.dim() == 2 and name.startswith("blocks."):
+            muon_params.append(p)
+        elif p.dim() >= 2:
+            adamw_2d.append(p)
+        else:
+            adamw_1d.append(p)
+    n_muon = sum(p.numel() for p in muon_params)
+    print(f"muon params={n_muon / 1e6:.2f}M  adamw params={(model.num_params() - n_muon) / 1e6:.2f}M")
+    muon = Muon(muon_params, lr=args.muon_lr or args.lr, weight_decay=args.weight_decay,
+                ns_steps=args.ns_steps, scale=args.muon_scale)
+    return [muon, adamw(adamw_2d, adamw_1d)]
 
 
 optimizers = build_optimizer(model)
