@@ -18,6 +18,7 @@ p.add_argument("--muon_scale", default="moonshot", choices=["moonshot", "keller"
 p.add_argument("--ns_steps", type=int, default=5)
 p.add_argument("--lr", type=float, default=1e-3)
 p.add_argument("--weight_decay", type=float, default=0.1)
+p.add_argument("--dataset", default="shakespeare", choices=["shakespeare", "tinystories"])
 p.add_argument("--dropout", type=float, default=0.2)
 p.add_argument("--max_iters", type=int, default=2000)
 p.add_argument("--warmup_iters", type=int, default=100)
@@ -38,7 +39,7 @@ device = "cuda" if torch.cuda.is_available() else "cpu"
 torch.backends.cuda.matmul.allow_tf32 = True
 torch.backends.cudnn.allow_tf32 = True
 
-train_data, val_data, vocab_size = load_data(device)
+train_data, val_data, vocab_size = load_data(device, args.dataset)
 cfg = GPTConfig(vocab_size=vocab_size, block_size=args.block_size,
                 n_layer=args.n_layer, n_head=args.n_head, n_embd=args.n_embd,
                 dropout=args.dropout)
@@ -106,7 +107,8 @@ def estimate_loss():
     return out
 
 
-run_name = args.run_name or f"{args.optimizer}_lr{args.lr}_do{args.dropout}_seed{args.seed}"
+prefix = "" if args.dataset == "shakespeare" else f"{args.dataset}_"
+run_name = args.run_name or f"{prefix}{args.optimizer}_lr{args.lr}_do{args.dropout}_seed{args.seed}"
 os.makedirs(args.out_dir, exist_ok=True)
 log_path = os.path.join(args.out_dir, f"{run_name}.csv")
 ckpt_path = os.path.join(args.out_dir, f"{run_name}_best.pt")
