@@ -29,12 +29,23 @@ Each run logs `step, train_loss, val_loss, elapsed_s` to `results/<run_name>.csv
 
 ## Results
 
-_In progress._
+_In progress. Single seed, learning rates not yet tuned._
+
+### Tiny Shakespeare (char-level, ~1M chars)
+
+| Optimizer | Dropout | Best val loss | Step |
+|---|---|---|---|
+| AdamW | 0.0 | 1.5226 | 800 |
+| AdamW | 0.2 | **1.4808** | 1300 |
+| Muon  | 0.2 | 1.5036 | 900 |
+
+Muon reaches lower train loss faster, but the dataset is too small: it overfits sooner, so its best val loss ends up worse. To test optimization speed without data limits, the next runs use TinyStories (100MB, never repeated in a run).
 
 ## Roadmap
 
 - [x] Small GPT + AdamW baseline
-- [ ] Newton–Schulz iteration + Muon optimizer
+- [x] Newton–Schulz iteration + Muon optimizer
+- [x] TinyStories dataset (removes overfitting)
 - [ ] Learning-rate sweeps for both optimizers
 - [ ] Multi-seed comparison: loss vs. steps and loss vs. wall-clock
 - [ ] Ablations (Newton–Schulz steps, Moonshot's update scaling)
